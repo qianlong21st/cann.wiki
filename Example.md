@@ -11,4 +11,53 @@ https://gitee.com/ascend/samples/tree/master/operator/ascendc/0_introduction/2_a
 # 4. 非对齐的Tiling函数如何写
 https://gitee.com/ascend/samples/blob/master/operator/ascendc/0_introduction/15_sub_frameworklaunch/SubCustom/op_host/sub_custom.cpp
 
+# 5. 生成算子工程
+算子原型定义json文件
+```json
+[
+    {
+        "op": "AddCustom",
+        "input_desc": [
+            {
+                "name": "x",
+                "param_type": "required",
+                "format": [
+                    "ND"
+                ],
+                "type": [
+                    "float16"
+                ]
+            },
+            {
+                "name": "y",
+                "param_type": "required",
+                "format": [
+                    "ND"
+                ],
+                "type": [
+                    "float16"
+                ]
+            }
+        ],
+        "output_desc": [
+            {
+                "name": "z",
+                "param_type": "required",
+                "format": [
+                    "ND"
+                ],
+                "type": [
+                    "float16"
+                ]
+            }
+        ]
+    }
+]
+```
+执行生成命令
+```
+msopgen gen -i AddCustom.json -c ai_core-ascend910 -lan cpp -out AddCustom
+msopgen gen -i AddCustom.json -c ai_core-ascend910 -lan py -out AddCustomPy
+```
+
 
