@@ -82,5 +82,37 @@ msopgen gen -i AddCustom.json -c ai_core-Ascend910B2 -lan cpp -out AddCustom
 * - 先编译，后单独运行
 https://gitee.com/ascend/samples/tree/master/operator/ascendc/0_introduction/1_add_frameworklaunch/AclOnlineModel
 
+## 6.1 AclNNInvocation
+https://gitee.com/ascend/samples/tree/master/operator/ascendc/0_introduction/1_add_frameworklaunch/AclNNInvocation
+重点CMake中如何设置include和lib为：
+```
+set(INC_PATH "/usr/local/Ascend/ascend-toolkit/latest")
+set(CUST_PKG_PATH "${INC_PATH}/opp/vendors/customize/op_api")
+
+include_directories(
+    ../inc       # 本目录下的头文件
+    ${INC_PATH}/include   # /usr/local/Ascend/ascend-toolkit/latest/include
+    ${CUST_PKG_PATH}/include   # /usr/local/Ascend/ascend-toolkit/latest/opp/vendors/customize/op_api
+)
+
+set(LIB_PATH "/usr/local/Ascend/ascend-toolkit/latest/${CMAKE_SYSTEM_PROCESSOR}-${SYSTEM_NAME_LOWER}/lib64")
+link_directories(
+    ${LIB_PATH}   # /usr/local/Ascend/ascend-toolkit/latest/x86_64-linux/lib64
+    ${CUST_PKG_PATH}/lib # /usr/local/Ascend/ascend-toolkit/latest/opp/vendors/customize/lib
+)
+
+
+target_link_libraries(execute_add_op
+    ascendcl
+    cust_opapi
+    acl_op_compiler
+    nnopbase
+    stdc++
+)
+```
+
+
+
+
 
 
