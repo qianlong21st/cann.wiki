@@ -75,6 +75,12 @@ msopgen gen -i AddCustom.json -c ai_core-Ascend910B2 -lan cpp -out AddCustom
  - 直接执行./xxx.run包， <ASCEND_CANN_PACKAGE_PATH>/opp/vendors目录下
  - 执行 ./xxx.run --install-path=xxx，则将算子安装到指定目录下，此时需要将自定义安装目录添加到ASCEND_CUSTOM_OPP_PATH变量才能使得算子在当前环境生效
 
+# 6. 算子调用
+* 离线调用
+* 在线调用
+* - 编译并运行
+* - 先编译，后单独运行
+https://gitee.com/ascend/samples/tree/master/operator/ascendc/0_introduction/1_add_frameworklaunch/AclOnlineModel
 
 
 
