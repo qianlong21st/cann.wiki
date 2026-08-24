@@ -58,6 +58,23 @@ https://gitee.com/ascend/samples/blob/master/operator/ascendc/0_introduction/15_
 ```
 msopgen gen -i AddCustom.json -c ai_core-ascend910 -lan cpp -out AddCustom
 msopgen gen -i AddCustom.json -c ai_core-ascend910 -lan py -out AddCustomPy
+
+msopgen gen -i AddCustom.json -c ai_core-Ascend910B2 -lan cpp -out AddCustom
+
 ```
+修改AddCustom/CMakePresets.json中算子的安装路径：
+```
+                "ASCEND_CANN_PACKAGE_PATH": {
+                    "type": "PATH",
+                    "value": "/usr/local/Ascend/cann-9.0.0"
+                },
+```
+如上ASCEND_CANN_PACKAGE_PATH指定的是默认的Ascend的安装路径，可以按需修改。
+
+* 部署算子包：
+ - 直接执行./xxx.run包， <ASCEND_CANN_PACKAGE_PATH>/opp/vendors目录下
+ - 执行 ./xxx.run --install-path=xxx，则将算子安装到指定目录下，此时需要将自定义安装目录添加到ASCEND_CUSTOM_OPP_PATH变量才能使得算子在当前环境生效
+
+
 
 
