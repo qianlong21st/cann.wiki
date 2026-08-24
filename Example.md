@@ -82,6 +82,8 @@ msopgen gen -i AddCustom.json -c ai_core-Ascend910B2 -lan cpp -out AddCustom
 * - 先编译，后单独运行
 https://gitee.com/ascend/samples/tree/master/operator/ascendc/0_introduction/1_add_frameworklaunch/AclOnlineModel
 
+注意：https://gitee.com/ascend/samples/tree/master/operator/ascendc/tutorials/AddCustomSample/FrameworkLaunch/AclOfflineModel中的样例是可以完整编译atc离线模型并且进行执行的。
+
 ## 6.1 AclNNInvocation
 https://gitee.com/ascend/samples/tree/master/operator/ascendc/0_introduction/1_add_frameworklaunch/AclNNInvocation
 重点CMake中如何设置include和lib为：
@@ -188,6 +190,88 @@ bool OpRunner::RunOp()
 ```
 ## 6.2 Offline 模式(aclopExecuteV2)
 使用atc工具事先将算子编译到op_models目录下，之后调用aclopSetModelDir设置路径
+atc工具编译时还分dynamic、static模式
+
+注意已下载的开发镜像中缺少python依赖，需要额外安装如下依赖：
+```
+  pip install decorator
+  pip install sympy
+  pip install scipy
+```
+
+*  atc --singleop=scripts/add_custom_dynamic_shape.json --output=op_models/ --soc_version=Ascend910A
+add_custom_dynamic_shape.json
+```
+[
+    {
+        "op": "AddCustom",
+        "input_desc": [
+            {
+                "name": "x",
+                "param_type": "required",
+                "format": "ND",
+                "shape": [-1, -1],
+                "shape_range": [[1,-1],[1,-1]],
+                "type": "float16"
+            },
+            {
+                "name": "y",
+                "param_type": "required",
+                "format":"ND",
+                "shape": [-1, -1],
+                "shape_range": [[1,-1],[1,-1]],
+                "type": "float16"
+            }
+        ],
+        "output_desc": [
+            {
+                "name": "z",
+                "param_type": "required",
+                "format":  "ND",
+                "shape": [-1, -1],
+                "shape_range": [[1,-1],[1,-1]],
+                "type": "float16"
+            }
+        ]
+    }
+]
+
+```
+
+*  atc --singleop=scripts/add_custom_static_shape.json --output=op_models/ --soc_version=Ascend910A
+```
+[
+    {
+        "op": "AddCustom",
+        "input_desc": [
+            {
+                "name": "x",
+                "param_type": "required",
+                "format": "ND",
+                "shape": [8, 2048],
+                "type": "float16"
+            },
+            {
+                "name": "y",
+                "param_type": "required",
+                "format":"ND",
+                "shape": [8, 2048],
+                "type": "float16"
+            }
+        ],
+        "output_desc": [
+            {
+                "name": "z",
+                "param_type": "required",
+                "format":  "ND",
+                "shape": [8, 2048],
+                "type": "float16"
+            }
+        ]
+    }
+]
+```
+
 
 ```
     // set model path
