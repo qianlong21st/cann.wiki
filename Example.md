@@ -187,6 +187,17 @@ bool OpRunner::RunOp()
 }
 ```
 ## 6.2 Offline 模式(aclopExecuteV2)
+使用atc工具事先将算子编译到op_models目录下，之后调用aclopSetModelDir设置路径
+
+```
+    // set model path
+    if (aclopSetModelDir("../op_models") != ACL_SUCCESS) {
+        std::cerr << "Load single op model failed" << std::endl;
+        (void)aclFinalize();
+        return FAILED;
+    }
+```
+最后执行的时候使用aclopExecuteV2接口直接调用算子
 ```
 bool OpRunner::RunOp()
 {
