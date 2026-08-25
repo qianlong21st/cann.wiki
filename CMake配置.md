@@ -125,3 +125,48 @@ CMake Tools 默认会生成 `compile_commands.json` 并自动提供给 C/C++ 插
 ```
 
 按照以上步骤，你就能在本地 VS Code 中获得完整的容器内开发体验，包括 CMake 编译、代码跳转和调试功能。如果过程中遇到任何问题，欢迎随时补充细节。
+
+# 先编译,再配置解析
+1. 编译工程
+```
+CMAKE_EXPORT_COMPILE_COMMANDS=ON bash build.sh
+# 生成文件build_out/compile_commands.json
+```
+2. 修改CMakePresets.json
+注意接下来应当先将CMakePresets.json中的version更改为2, 因为1的版本更高的Cmake已经不支持,如果不做该配置会报错`CMakePresets version 1 is not supported. How would you like to proceed?`
+CMakePresets.json中的内容修改如下:
+```
+{
+    "version": 2,
+```
+3. 创建.vscode/c_cpp_properties.json
+```
+{
+    "configurations": [
+        {
+            "name": "Linux",
+            "compileCommands": "${workspaceFolder}/build_out/compile_commands.json",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "/usr/local/Ascend/cann/include",
+                "/usr/local/Ascend/cann/aarch64-linux/include",
+                "/usr/local/Ascend/cann/aarch64-linux/ascendc/include",
+                "/usr/local/Ascend/cann/aarch64-linux/asc/include",
+                "/usr/local/Ascend/cann/aarch64-linux/asc/include/basic_api",
+                "/usr/local/Ascend/cann/aarch64-linux/tikcpp"
+            ],
+            "defines": [],
+            "compilerPath": "/usr/bin/aarch64-linux-gnu-g++",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "linux-gcc-arm64"
+        }
+    ],
+    "version": 4
+}
+```
+4. 重新加载窗口并 Rescan Workspace
+修改配置后，执行 Ctrl+Shift+P → Developer: Reload Window，然后执行 C/C++: Rescan Workspace，最后在 add_custom.cpp 中测试 Ctrl+点击 #include "kernel_operator.h" 是否能跳转。
+
+
+
