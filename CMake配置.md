@@ -168,5 +168,210 @@ CMakePresets.json中的内容修改如下:
 4. 重新加载窗口并 Rescan Workspace
 修改配置后，执行 Ctrl+Shift+P → Developer: Reload Window，然后执行 C/C++: Rescan Workspace，最后在 add_custom.cpp 中测试 Ctrl+点击 #include "kernel_operator.h" 是否能跳转。
 
+# 完整算子生成工程脚本
+```
+#!/bin/bash
+set -e  # 遇到错误立即退出
+
+# ============================================
+# 可配置变量（可通过环境变量覆盖）
+# ============================================
+: "${JSON_FILE:=AddCustom.json}"               # 算子描述文件
+: "${SOURCE_DIR:=AddCustomSource}"             # 额外源码目录
+: "${OUTPUT_DIR:=AddCustom9}"                  # msopgen 输出目录
+: "${TARGET_ARCH:=ai_core-Ascend910B2}"        # 目标芯片
+: "${BUILD_SCRIPT:=build.sh}"                  # 构建脚本（位于 OUTPUT_DIR 内）
+: "${CANN_ROOT:=/usr/local/Ascend/cann}"       # CANN 安装根路径
+: "${VSCODE_DIR:=.vscode}"                     # VSCode 配置目录名
+: "${CPP_PROPERTIES_FILE:=c_cpp_properties.json}" # 配置文件名
+
+# ============================================
+# 脚本主体
+# ============================================
+
+# 保存项目根目录（脚本所在目录）
+PROJECT_ROOT="$(pwd)"
+
+echo "▶ 使用配置："
+echo "  JSON_FILE       = $JSON_FILE"
+echo "  SOURCE_DIR      = $SOURCE_DIR"
+echo "  OUTPUT_DIR      = $OUTPUT_DIR"
+echo "  TARGET_ARCH     = $TARGET_ARCH"
+echo "  CANN_ROOT       = $CANN_ROOT"
+echo "  PROJECT_ROOT    = $PROJECT_ROOT"
+
+# 1. 生成算子项目
+msopgen gen -i "$JSON_FILE" -c "$TARGET_ARCH" -lan cpp -out "$OUTPUT_DIR"
+
+# 2. 拷贝额外源码（如有）
+if [ -d "$SOURCE_DIR" ]; then
+    cp -r "$SOURCE_DIR"/* "$OUTPUT_DIR"
+else
+    echo "⚠ 警告：源码目录 $SOURCE_DIR 不存在，跳过拷贝"
+fi
+
+# 3. 进入输出目录，修改 CMakePresets.json 中的 version
+cd "$OUTPUT_DIR"
+if [ -f "CMakePresets.json" ]; then
+    sed -i 's/"version": 1,/"version": 2,/' CMakePresets.json
+else
+    echo "❌ 错误：CMakePresets.json 不存在于 $OUTPUT_DIR"
+    exit 1
+fi
+
+# 4. 执行构建（生成 compile_commands.json）
+CMAKE_EXPORT_COMPILE_COMMANDS=ON bash "$BUILD_SCRIPT"
+
+# 5. 创建 .vscode/c_cpp_properties.json
+mkdir -p "$VSCODE_DIR"
+
+# 生成配置文件（内容来自您的示例，CANN 路径使用变量替换）
+cat > "$VSCODE_DIR/$CPP_PROPERTIES_FILE" <<EOF
+{
+    "configurations": [
+        {
+            "name": "Linux",
+            "compileCommands": "\${workspaceFolder}/build_out/compile_commands.json",
+            "includePath": [
+                "\${workspaceFolder}/**",
+                "${CANN_ROOT}/include",
+                "${CANN_ROOT}/aarch64-linux/include",
+                "${CANN_ROOT}/aarch64-linux/ascendc/include",
+                "${CANN_ROOT}/aarch64-linux/asc/include",
+                "${CANN_ROOT}/aarch64-linux/asc/include/basic_api",
+                "${CANN_ROOT}/aarch64-linux/tikcpp"
+            ],
+            "defines": [],
+            "compilerPath": "/usr/bin/aarch64-linux-gnu-g++",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "linux-gcc-arm64"
+        }
+    ],
+    "version": 4
+}
+EOF
+
+echo "✅ 已生成 $VSCODE_DIR/$CPP_PROPERTIES_FILE"
+echo "🎉 全部操作完成！"
+```
+# 拉起容器脚本
+start_root.sh
+```
+#!/bin/bash
+# 文件名: start.sh
+# 用法:
+#   ./start.sh              # 启动/确保容器运行
+#   ./start.sh exec <cmd>   # 在容器中执行命令（自动加载环境）
+#   ./start.sh shell        # 进入容器交互式shell
+
+CONTAINER_NAME="ascend_dev_910b"
+IMAGE_NAME="swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:9.0.0-910b-ubuntu22.04-py3.11"
+WORK_DIR="/home/qianlong"
+
+# 容器内环境初始化脚本（供 docker exec source 使用）
+INIT_SCRIPT="/tmp/cann_env.sh"
+
+create_init_script() {
+cat > /tmp/cann_env.sh << 'ENVEOF'
+#!/bin/bash
+# 加载用户 profile
+[ -f /home/qianlong/.profile ] && source /home/qianlong/.profile
+[ -f /home/qianlong/.bashrc ] && source /home/qianlong/.bashrc
+
+# 加载 CANN 环境
+if [ -f /usr/local/Ascend/ascend-toolkit/latest/set_env.sh ]; then
+    source /usr/local/Ascend/ascend-toolkit/latest/set_env.sh
+elif [ -f /usr/local/Ascend/ascend-toolkit/set_env.sh ]; then
+    source /usr/local/Ascend/ascend-toolkit/set_env.sh
+fi
+
+# 加载 profile.d
+for script in /etc/profile.d/*.sh; do
+    [ -f "$script" ] && source "$script" 2>/dev/null
+done
+
+# git 安全目录
+git config --global --add safe.directory /home/qianlong/workspace/cann/runtime 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/hccl 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/ops-transformer 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/hcomm 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/ops-collections 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/ops-nn 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/ops-tensor 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/samples 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/cann-samples 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/pytorch 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/cann-learning-hub 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/cann-recipes-infer 2>/dev/null
+git config --global --add safe.directory /home/qianlong/workspace/cann/cannbot-skills 2>/dev/null
+ENVEOF
+chmod +x /tmp/cann_env.sh
+}
+
+ensure_running() {
+    if docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+        return 0
+    elif docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+        echo "启动已停止的容器 ${CONTAINER_NAME}..."
+        docker start ${CONTAINER_NAME} >/dev/null
+    else
+        echo "创建并启动容器 ${CONTAINER_NAME}..."
+        docker run -d \
+            --name ${CONTAINER_NAME} \
+            --device=/dev/davinci0 \
+            --device=/dev/davinci1 \
+            --device=/dev/davinci2 \
+            --device=/dev/davinci3 \
+            --device=/dev/davinci4 \
+            --device=/dev/davinci5 \
+            --device=/dev/davinci6 \
+            --device=/dev/davinci7 \
+            --device=/dev/davinci_manager \
+            --device=/dev/devmm_svm \
+            --device=/dev/hisi_hdc \
+            -v /usr/local/dcmi:/usr/local/dcmi \
+            -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi \
+            -v /usr/local/Ascend/driver/lib64/:/usr/local/Ascend/driver/lib64/ \
+            -v ${HOME}/.ssh:/root/.ssh \
+            -v ${WORK_DIR}:${WORK_DIR} \
+            -v /tmp/cann_env.sh:/tmp/cann_env.sh \
+            -w ${WORK_DIR} \
+            ${IMAGE_NAME} \
+            tail -f /dev/null
+        # 从宿主机读取 Git 用户信息并设置到容器内
+        USER_NAME=$(git config --get user.name 2>/dev/null || echo "")
+        USER_EMAIL=$(git config --get user.email 2>/dev/null || echo "")
+        [ -n "$USER_NAME" ] && docker exec ${CONTAINER_NAME} git config --global user.name "$USER_NAME"
+        [ -n "$USER_EMAIL" ] && docker exec ${CONTAINER_NAME} git config --global user.email "$USER_EMAIL"        
+    fi
+    # 确保容器内也有 env 脚本（容器可能已存在但没挂载）
+    docker cp /tmp/cann_env.sh ${CONTAINER_NAME}:/tmp/cann_env.sh 2>/dev/null
+}
+
+# 在容器中执行命令（先 source 环境脚本）
+exec_in_container() {
+    docker exec ${CONTAINER_NAME} bash -c "source /tmp/cann_env.sh && cd /home/qianlong/workspace/cann/runtime && $*"
+}
+
+# 入口
+create_init_script
+ensure_running
+
+case "${1:-}" in
+    exec)
+        shift
+        exec_in_container "$@"
+        ;;
+    shell)
+        docker exec -it ${CONTAINER_NAME} /bin/bash --init-file /tmp/cann_env.sh
+        ;;
+    *)
+        echo "容器 ${CONTAINER_NAME} 已就绪 (running)"
+        echo "用法: $0 exec <cmd>  - 在容器中执行命令"
+        echo "      $0 shell       - 进入容器交互式shell"
+        ;;
+esac
+```
 
 
